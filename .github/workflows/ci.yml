@@ -94,7 +94,7 @@ jobs:
             --settings coverage.settings.xml \
             --output-format cobertura \
             --output artifacts/coverage/taskflow.cobertura.xml \
-            "dotnet test TaskFlow.sln --no-build --no-restore --configuration Release --max-parallel-test-modules 1"
+            "dotnet test --solution TaskFlow.sln --no-build --no-restore --configuration Release --max-parallel-test-modules 1"
 
       - name: Upload coverage report
         if: always()

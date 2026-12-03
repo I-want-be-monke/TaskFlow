@@ -226,7 +226,7 @@ internal sealed class PipelineCommands
     private void RunTests(string project) =>
         ProcessRunner.RequireSuccess(
             "dotnet",
-            ["test", project, "--no-build", "--no-restore", "--configuration", "Release"],
+            ["test", "--project", project, "--no-build", "--no-restore", "--configuration", "Release"],
             _repository.Root,
             $"Tests failed: {project}");
 

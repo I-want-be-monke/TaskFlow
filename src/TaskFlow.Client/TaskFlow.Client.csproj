@@ -13,4 +13,9 @@
   <ItemGroup>
     <ProjectReference Include="../TaskFlow.Contracts/TaskFlow.Contracts.csproj" />
   </ItemGroup>
+
+  <!-- SDK servicing can change its implicit pack on clean hosts; match the committed lock file. -->
+  <ItemGroup>
+    <KnownWebAssemblySdkPack Update="Microsoft.NET.Sdk.WebAssembly.Pack" WebAssemblySdkPackVersion="10.0.13" />
+  </ItemGroup>
 </Project>
