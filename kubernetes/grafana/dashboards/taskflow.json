@@ -927,7 +927,7 @@
         "type": "prometheus",
         "uid": "victoria-metrics"
       },
-      "description": "RSS и управляемая память .NET суммируются по Pod API. Это разные измерения одного процесса.",
+      "description": "RSS и управляемая память .NET показаны отдельно для каждого Pod API. Рост памяти отдельной реплики виден без потери в общей сумме. Это разные измерения одного процесса; фильтр Pod позволяет сравнить их для выбранной реплики.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -973,10 +973,10 @@
             "uid": "victoria-metrics"
           },
           "editorMode": "code",
-          "expr": "sum(process_working_set_bytes{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"})",
+          "expr": "sum by (pod) (process_working_set_bytes{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"})",
           "instant": false,
           "interval": "15s",
-          "legendFormat": "Рабочий набор процесса",
+          "legendFormat": "RSS · {{pod}}",
           "range": true,
           "refId": "A"
         },
@@ -986,10 +986,10 @@
             "uid": "victoria-metrics"
           },
           "editorMode": "code",
-          "expr": "sum(dotnet_total_memory_bytes{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"})",
+          "expr": "sum by (pod) (dotnet_total_memory_bytes{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"})",
           "instant": false,
           "interval": "15s",
-          "legendFormat": "Управляемая память .NET",
+          "legendFormat": "Heap · {{pod}}",
           "range": true,
           "refId": "B"
         }
@@ -1002,7 +1002,7 @@
         "type": "prometheus",
         "uid": "victoria-metrics"
       },
-      "description": "Частота сборок GC на всех Pod API. Рост Gen 2 помогает заметить повышенную нагрузку на рантайм.",
+      "description": "Частота сборок GC по каждому Pod API и поколению. Рост Gen 2 помогает заметить повышенную нагрузку на конкретную реплику.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1049,10 +1049,10 @@
             "uid": "victoria-metrics"
           },
           "editorMode": "code",
-          "expr": "sum by (generation) (rate(dotnet_collection_count_total{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"}[$__rate_interval]))",
+          "expr": "sum by (pod, generation) (rate(dotnet_collection_count_total{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"}[$__rate_interval]))",
           "instant": false,
           "interval": "15s",
-          "legendFormat": "Gen {{generation}}",
+          "legendFormat": "Gen {{generation}} · {{pod}}",
           "range": true,
           "refId": "A"
         }
@@ -1065,7 +1065,7 @@
         "type": "prometheus",
         "uid": "victoria-metrics"
       },
-      "description": "Длина очереди ThreadPool берётся по наиболее загруженному Pod. Активные HTTP-запросы суммируются по Pod.",
+      "description": "Длина очереди ThreadPool и число активных HTTP-запросов показаны отдельными сериями для каждого Pod API.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1112,10 +1112,10 @@
             "uid": "victoria-metrics"
           },
           "editorMode": "code",
-          "expr": "max(system_runtime_dotnet_thread_pool_queue_length{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"})",
+          "expr": "max by (pod) (system_runtime_dotnet_thread_pool_queue_length{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\"})",
           "instant": false,
           "interval": "15s",
-          "legendFormat": "Очередь ThreadPool · максимум",
+          "legendFormat": "Очередь · {{pod}}",
           "range": true,
           "refId": "A"
         },
@@ -1125,10 +1125,10 @@
             "uid": "victoria-metrics"
           },
           "editorMode": "code",
-          "expr": "sum(http_requests_in_progress{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\",endpoint!~\"/health/.*|/metrics\"})",
+          "expr": "sum by (pod) (http_requests_in_progress{app=\"taskflow-api\",namespace=~\"$namespace\",version=~\"$version\",pod=~\"$pod\",endpoint!~\"/health/.*|/metrics\"})",
           "instant": false,
           "interval": "15s",
-          "legendFormat": "Активные запросы · сумма",
+          "legendFormat": "Запросы · {{pod}}",
           "range": true,
           "refId": "B"
         }
