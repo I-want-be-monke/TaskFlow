@@ -1,7 +1,6 @@
 using TaskFlow.Application.Common.Abstractions;
 using TaskFlow.Application.Common.Results;
 using TaskFlow.Application.Tasks.Common;
-using TaskFlow.Domain.Projects;
 using TaskFlow.Domain.Tags;
 using TaskFlow.Domain.TaskTags;
 using TaskFlow.Domain.Tasks;
@@ -45,30 +44,20 @@ public sealed class AddTagToTaskHandler(
         return await transactionManager.ExecuteAsync(
             async transactionCancellationToken =>
             {
-                Project? project = await projectRepository.GetOwnedForUpdateAsync(
+                Result<TaskItem> target = await TaskMutationTarget.LockAsync(
+                    projectRepository,
+                    taskRepository,
                     currentActor.UserId,
                     existing.ProjectId,
-                    transactionCancellationToken);
-
-                if (project is null)
-                {
-                    return Result.Failure(TaskErrors.NotFound());
-                }
-
-                if (project.Status == ProjectStatus.Archived)
-                {
-                    return Result.Failure(TaskErrors.ProjectArchived());
-                }
-
-                TaskItem? task = await taskRepository.GetOwnedForUpdateAsync(
-                    currentActor.UserId,
                     command.TaskId,
                     transactionCancellationToken);
 
-                if (task is null || task.ProjectId != project.Id)
+                if (target.IsFailure)
                 {
-                    return Result.Failure(TaskErrors.NotFound());
+                    return Result.Failure(target.Error!);
                 }
+
+                TaskItem task = target.Value;
 
                 Tag? tag = await tagRepository.GetOwnedForUpdateAsync(
                     currentActor.UserId,
@@ -93,12 +82,7 @@ public sealed class AddTagToTaskHandler(
 
                 TaskTag relation = TaskTag.Create(task.Id, tag.Id, timeProvider.GetUtcNow());
                 await taskRepository.AddTagAsync(relation, transactionCancellationToken);
-                Result saveResult = await unitOfWork.SaveChangesAsync(transactionCancellationToken);
-                if (saveResult.IsFailure)
-                {
-                    return saveResult;
-                }
-                return Result.Success();
+                return await unitOfWork.SaveChangesAsync(transactionCancellationToken);
             },
             cancellationToken);
     }

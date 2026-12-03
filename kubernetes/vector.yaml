@@ -62,7 +62,7 @@ data:
         type: filter
         inputs:
           - kubernetes_logs
-        condition: .kubernetes.pod_namespace == "taskflow" && .kubernetes.container_name == "api"
+        condition: includes(["taskflow", "taskflow-gateway"], .kubernetes.pod_namespace) && .kubernetes.container_name == "api"
       parse_taskflow_json:
         type: remap
         inputs:

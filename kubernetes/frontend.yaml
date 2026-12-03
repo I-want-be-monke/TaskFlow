@@ -97,7 +97,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: frontend
-          image: taskflow-frontend:dz3
+          image: taskflow-frontend:metrics
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

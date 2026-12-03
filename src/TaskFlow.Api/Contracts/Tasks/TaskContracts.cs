@@ -30,7 +30,7 @@ internal static class TaskContractMapping
             return Result.Failure<(DomainTaskStatus, TaskPriority)>(
                 ApplicationErrors.Validation(
                     "tasks.invalid_status",
-                    "Status must be one of: Todo, InProgress, Done."));
+                    TaskStateCatalog.StatusValidationMessage));
         }
 
         if (!Enum.TryParse(priority, ignoreCase: false, out TaskPriority parsedPriority) ||
@@ -39,7 +39,7 @@ internal static class TaskContractMapping
             return Result.Failure<(DomainTaskStatus, TaskPriority)>(
                 ApplicationErrors.Validation(
                     "tasks.invalid_priority",
-                    "Priority must be one of: Low, Medium, High."));
+                    TaskStateCatalog.PriorityValidationMessage));
         }
 
         return Result.Success((parsedStatus, parsedPriority));
@@ -57,7 +57,7 @@ internal static class TaskContractMapping
             return Result.Failure<DomainTaskStatus?>(
                 ApplicationErrors.Validation(
                     "tasks.invalid_status",
-                    "Status must be one of: Todo, InProgress, Done."));
+                    TaskStateCatalog.StatusValidationMessage));
         }
 
         return Result.Success<DomainTaskStatus?>(parsed);
@@ -75,7 +75,7 @@ internal static class TaskContractMapping
             return Result.Failure<TaskPriority?>(
                 ApplicationErrors.Validation(
                     "tasks.invalid_priority",
-                    "Priority must be one of: Low, Medium, High."));
+                    TaskStateCatalog.PriorityValidationMessage));
         }
 
         return Result.Success<TaskPriority?>(parsed);

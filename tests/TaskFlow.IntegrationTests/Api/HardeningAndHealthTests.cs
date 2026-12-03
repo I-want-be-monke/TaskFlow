@@ -153,6 +153,40 @@ public sealed class HardeningAndHealthTests(PostgresFixture fixture) : IClassFix
         Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KubernetesReadiness_WithPostgres_WorksForEveryDeploymentMode(bool releaseDemo)
+    {
+        await using var factory = new TaskFlowWebApplicationFactory(
+            fixture.ConnectionString,
+            new Dictionary<string, string?> { ["ReleaseDemo:Enabled"] = releaseDemo.ToString() });
+        using HttpClient client = factory.CreateHttpsClient();
+
+        using HttpResponseMessage ready = await client.GetAsync("/health/kubernetes-ready");
+
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+        Assert.Equal("Healthy", await ready.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task KubernetesReadiness_WithUnavailablePostgres_Returns503WithoutDatabaseDetails()
+    {
+        const string unavailablePostgres =
+            "Host=127.0.0.1;Port=1;Database=taskflow;Username=none;Password=none;Timeout=1;Command Timeout=1";
+        await using var factory = new TaskFlowWebApplicationFactory(unavailablePostgres);
+        using HttpClient client = factory.CreateHttpsClient();
+
+        using HttpResponseMessage ready = await client.GetAsync("/health/kubernetes-ready");
+        using HttpResponseMessage live = await client.GetAsync("/health/live");
+        using HttpResponseMessage protectedReady = await client.GetAsync("/health/ready");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Equal("Unhealthy", await ready.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, protectedReady.StatusCode);
+    }
+
     [Fact]
     public void RequestTimeoutOptions_AreBoundFromValidatedConfiguration()
     {
@@ -170,6 +204,27 @@ public sealed class HardeningAndHealthTests(PostgresFixture fixture) : IClassFix
         Assert.NotNull(options.DefaultPolicy);
         Assert.Equal(TimeSpan.FromSeconds(17), options.DefaultPolicy!.Timeout);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, options.DefaultPolicy.TimeoutStatusCode);
+    }
+
+    [Theory]
+    [InlineData("projects")]
+    [InlineData("tasks")]
+    [InlineData("tags")]
+    public async Task Pagination_WithOverflowingOffset_Returns400InsteadOfDatabaseError(string resource)
+    {
+        await using var factory = new TaskFlowWebApplicationFactory(fixture.ConnectionString);
+        using HttpClient client = factory.CreateHttpsClient();
+        await RefreshAntiforgeryAsync(client);
+        using HttpResponseMessage register = await client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            new RegisterRequest($"paging-{Guid.NewGuid():N}", "Str0ng!TaskFlow-Password"));
+        Assert.Equal(HttpStatusCode.Created, register.StatusCode);
+
+        using HttpResponseMessage response = await client.GetAsync($"/api/v1/{resource}?page={int.MaxValue}&pageSize=100");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        ProblemDetails problem = await ReadRequiredAsync<ProblemDetails>(response);
+        Assert.Equal("pagination.invalid_page", GetExtensionString(problem, "code"));
     }
 
     [Fact]

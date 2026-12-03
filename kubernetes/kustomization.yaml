@@ -2,11 +2,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - secrets.yaml
   - postgres.yaml
+  - postgres-exporter-setup-job.yaml
   - migrator-job.yaml
   - api.yaml
   - frontend.yaml
   - victoria-logs.yaml
   - vector.yaml
   - vmalert.yaml
+  - blackbox-exporter.yaml

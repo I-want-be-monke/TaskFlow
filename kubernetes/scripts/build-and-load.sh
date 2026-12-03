@@ -4,7 +4,7 @@
 set -eu
 
 profile=${1:-minikube}
-tag=${2:-dz2}
+tag=${2:-metrics}
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repository_root=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 

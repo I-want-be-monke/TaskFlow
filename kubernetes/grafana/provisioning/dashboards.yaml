@@ -1,0 +1,11 @@
+apiVersion: 1
+providers:
+  - name: taskflow-grafana
+    folder: TaskFlow
+    folderUid: taskflow
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/taskflow-dashboards

@@ -1,7 +1,6 @@
 using TaskFlow.Application.Common.Abstractions;
 using TaskFlow.Application.Common.Results;
 using TaskFlow.Application.Tasks.Common;
-using TaskFlow.Domain.Projects;
 using TaskFlow.Domain.Tasks;
 
 namespace TaskFlow.Application.Tasks.UpdateTask;
@@ -42,30 +41,20 @@ public sealed class UpdateTaskHandler(
         return await transactionManager.ExecuteAsync(
             async transactionCancellationToken =>
             {
-                Project? project = await projectRepository.GetOwnedForUpdateAsync(
+                Result<TaskItem> target = await TaskMutationTarget.LockAsync(
+                    projectRepository,
+                    taskRepository,
                     currentActor.UserId,
                     existing.ProjectId,
-                    transactionCancellationToken);
-
-                if (project is null)
-                {
-                    return Result.Failure<TaskReadModel>(TaskErrors.NotFound());
-                }
-
-                if (project.Status == ProjectStatus.Archived)
-                {
-                    return Result.Failure<TaskReadModel>(TaskErrors.ProjectArchived());
-                }
-
-                TaskItem? task = await taskRepository.GetOwnedForUpdateAsync(
-                    currentActor.UserId,
                     command.TaskId,
                     transactionCancellationToken);
 
-                if (task is null || task.ProjectId != project.Id)
+                if (target.IsFailure)
                 {
-                    return Result.Failure<TaskReadModel>(TaskErrors.NotFound());
+                    return Result.Failure<TaskReadModel>(target.Error!);
                 }
+
+                TaskItem task = target.Value;
 
                 if (task.Version != command.Version)
                 {

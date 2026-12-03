@@ -1,0 +1,7 @@
+title = "TaskFlow clean source scan"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated .NET and Playwright dependencies; absent from the source archive"
+paths = ['''(^|/)(bin|obj)/''']

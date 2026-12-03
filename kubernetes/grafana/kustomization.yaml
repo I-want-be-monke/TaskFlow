@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+
+resources:
+  - grafana.yaml
+
+configMapGenerator:
+  - name: grafana-grafana-datasources
+    files:
+      - victoria-metrics.yaml=provisioning/victoria-metrics.yaml
+  - name: grafana-grafana-provider
+    files:
+      - dashboards.yaml=provisioning/dashboards.yaml
+  - name: grafana-grafana-dashboards
+    files:
+      - dashboards/taskflow.json
+      - dashboards/postgresql-exporter.json

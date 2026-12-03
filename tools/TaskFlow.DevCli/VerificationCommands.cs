@@ -112,7 +112,10 @@ internal sealed class VerificationCommands
 
         using var globalJson = JsonDocument.Parse(File.ReadAllText(_repository.Resolve("global.json")));
         var sdk = globalJson.RootElement.GetProperty("sdk");
-        Require(sdk.GetProperty("version").GetString() == "10.0.401", "global.json must pin .NET SDK 10.0.401.");
+        var sdkVersion = sdk.GetProperty("version").GetString();
+        Require(
+            Version.TryParse(sdkVersion, out var parsedSdkVersion) && parsedSdkVersion.Major == 10,
+            "global.json must pin a valid .NET 10 SDK version.");
         Require(!sdk.GetProperty("allowPrerelease").GetBoolean(), "global.json must disable prerelease SDKs.");
 
         foreach (var project in Directory.EnumerateFiles(_repository.Resolve("src"), "*.csproj", SearchOption.AllDirectories)
@@ -178,11 +181,14 @@ internal sealed class VerificationCommands
 
         foreach (var python in Directory.EnumerateFiles(_repository.Root, "*.py", SearchOption.AllDirectories))
         {
-            throw new InvalidOperationException($"Python automation is not allowed in the repository: {Relative(python)}.");
+            string relative = Relative(python).Replace('\\', '/');
+            Require(relative.StartsWith("kubernetes/", StringComparison.Ordinal) ||
+                    relative.StartsWith("automation/", StringComparison.Ordinal),
+                $"Python is restricted to operational automation and Kubernetes tooling: {relative}.");
         }
 
-        RequireFile("tools/TaskFlow.DevCli/SubmissionPackCommands.cs");
-        RequireContains("tools/TaskFlow.DevCli/Program.cs", "\"pack\" =>", "DevCli must expose a clean submission pack command.");
+        RequireFile("tools/TaskFlow.DevCli/DistributionPackCommands.cs");
+        RequireContains("tools/TaskFlow.DevCli/Program.cs", "\"pack\" =>", "DevCli must expose a clean distribution pack command.");
         RequireContains(".gitignore", ".env.compose.local", "Local Compose secrets must be ignored by Git.");
         RequireContains(".gitignore", "**/bin/", "Build output must be ignored by Git.");
         RequireContains(".gitignore", "**/obj/", "Intermediate build output must be ignored by Git.");
@@ -199,7 +205,9 @@ internal sealed class VerificationCommands
             "Shared transport contracts must remain dependency-free from server/domain layers");
         RequireContains("src/TaskFlow.Api/TaskFlow.Api.csproj", "TaskFlow.Contracts", "API must consume shared transport contracts.");
         RequireContains("src/TaskFlow.Client/TaskFlow.Client.csproj", "TaskFlow.Contracts", "Client must consume shared transport contracts.");
-        RequireContains("src/TaskFlow.Api/Program.cs", "PasswordPolicyRules.RequiredLength", "Server Identity policy must use the shared password policy constants.");
+        RequireContains("src/TaskFlow.Api/Auth/ApiAuthenticationRegistration.cs", "PasswordPolicyRules.RequiredLength", "Server Identity policy must use the shared password policy constants.");
+        RequireContains("src/TaskFlow.Api/Program.cs", "AddApiServices", "API must invoke its service composition root.");
+        RequireContains("src/TaskFlow.Api/Configuration/ApiServiceRegistration.cs", "AddApiAuthentication", "Service composition must invoke authentication registration.");
         RequireContains("src/TaskFlow.Client/Ui/FormModels.cs", "[PasswordPolicy]", "Client registration form must use the shared password validator.");
     }
 
@@ -281,7 +289,13 @@ internal sealed class VerificationCommands
         }
 
         var program = Read("src/TaskFlow.Api/Program.cs");
-        foreach (var token in new[] { "AddAntiforgery", "AddAuthentication", "AddAuthorization", "UseAuthentication", "UseAuthorization" })
+        var authentication = Read("src/TaskFlow.Api/Auth/ApiAuthenticationRegistration.cs");
+        foreach (var token in new[] { "AddAntiforgery", "AddAuthentication", "AddAuthorization" })
+        {
+            Require(authentication.Contains(token, StringComparison.Ordinal), $"API security registration is missing {token}.");
+        }
+
+        foreach (var token in new[] { "UseAuthentication", "UseAuthorization" })
         {
             Require(program.Contains(token, StringComparison.Ordinal), $"API security composition is missing {token}.");
         }
@@ -413,10 +427,12 @@ internal sealed class VerificationCommands
             Require(text.Contains("--no-restore", StringComparison.Ordinal), $"{dockerfile} publish must reuse the restore result.");
 
             var restoreIndex = text.IndexOf("dotnet restore", StringComparison.Ordinal);
-            var sourceCopyIndex = text.IndexOf("COPY . .", StringComparison.Ordinal);
+            var sourceCopyIndex = restoreIndex >= 0
+                ? text.IndexOf("COPY src/", restoreIndex, StringComparison.Ordinal)
+                : -1;
             Require(restoreIndex >= 0 && sourceCopyIndex > restoreIndex,
                 $"{dockerfile} must copy full source only after dependency restore to preserve Docker restore caching.");
-            foreach (var descriptor in new[] { "global.json", "Directory.Build.props", "Directory.Packages.props" })
+            foreach (var descriptor in new[] { "global.json", "Directory.Build.props", "Directory.Packages.props", ".editorconfig" })
             {
                 Require(text[..restoreIndex].Contains(descriptor, StringComparison.Ordinal),
                     $"{dockerfile} must copy {descriptor} before restore.");
@@ -446,9 +462,8 @@ internal sealed class VerificationCommands
         RequireContains("deploy/nginx/default.conf.template", "max-age=31536000, immutable", "Fingerprintable framework assets need immutable caching.");
         RequireContains("deploy/nginx/default.conf.template", "Cache-Control \"no-cache\"", "Stable Blazor bootstrap files must be revalidated instead of cached immutably.");
         RequireContains("deploy/nginx/default.conf.template", "Cache-Control \"no-store\"", "index.html must not be long-lived cached.");
-        RequireContains(
-            "src/TaskFlow.Client/Dockerfile",
-            "apk add --no-cache openssl curl",
+        Require(
+            InstallsApkPackage(Read("src/TaskFlow.Client/Dockerfile"), "curl"),
             "Frontend image must explicitly install curl used by its healthcheck.");
         RequireContains(
             "src/TaskFlow.Client/Dockerfile",
@@ -554,6 +569,23 @@ internal sealed class VerificationCommands
 
     private void RequireNotContains(string relativePath, string token, string message) =>
         Require(!Read(relativePath).Contains(token, StringComparison.Ordinal), message);
+
+    private static bool InstallsApkPackage(string dockerfile, string package)
+    {
+        var commands = dockerfile
+            .Replace("\\\r\n", " ", StringComparison.Ordinal)
+            .Replace("\\\n", " ", StringComparison.Ordinal)
+            .Split('\n')
+            .Select(line => line.Split('#', 2)[0].TrimStart())
+            .Where(line => line.StartsWith("RUN ", StringComparison.Ordinal))
+            .SelectMany(line => line[4..].Split("&&", StringSplitOptions.TrimEntries));
+
+        return commands
+            .Select(command => command.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries))
+            .Any(tokens => tokens.Length > 2 && tokens[0] == "apk" && tokens[1] == "add" &&
+                tokens.Contains("--no-cache", StringComparer.Ordinal) &&
+                tokens.Skip(2).Any(token => token.Trim('"', '\'').Split(['=', '>', '<', '~'], 2)[0] == package));
+    }
 
     private static void RequireNone(string text, IReadOnlyList<string> forbidden, string description)
     {

@@ -1,0 +1,13 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: taskflow-readiness
+  namespace: taskflow-gateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: taskflow
+  healthCheck:
+    # Honour readiness even when every database-backed API endpoint is unhealthy.
+    panicThreshold: 0

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using TaskFlow.Contracts.Auth;
+using TaskFlow.Contracts.Tasks;
 
 namespace TaskFlow.Client.Ui;
 
@@ -48,10 +49,10 @@ public sealed class TaskFormModel
     public string? Description { get; set; }
 
     [Required]
-    public string Status { get; set; } = "Todo";
+    public string Status { get; set; } = TaskStateCatalog.DefaultStatus;
 
     [Required]
-    public string Priority { get; set; } = "Medium";
+    public string Priority { get; set; } = TaskStateCatalog.DefaultPriority;
 
     public DateTime? DueAtLocal { get; set; }
 }
@@ -61,10 +62,4 @@ public sealed class TagFormModel
     [Required]
     [StringLength(64, MinimumLength = 1)]
     public string Name { get; set; } = string.Empty;
-}
-
-public static class TaskFormOptions
-{
-    public static readonly IReadOnlyList<string> Statuses = ["Todo", "InProgress", "Done"];
-    public static readonly IReadOnlyList<string> Priorities = ["Low", "Medium", "High"];
 }

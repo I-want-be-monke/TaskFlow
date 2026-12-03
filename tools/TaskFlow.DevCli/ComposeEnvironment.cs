@@ -127,7 +127,7 @@ internal sealed class ComposeEnvironment
         if ((!Directory.Exists(gitMetadata) && !File.Exists(gitMetadata)) ||
             !ProcessRunner.CommandExists("git", _repository.Root))
         {
-            return "submission";
+            return "distribution";
         }
 
         var insideWorkTree = ProcessRunner.Capture(
@@ -137,13 +137,13 @@ internal sealed class ComposeEnvironment
         if (insideWorkTree.ExitCode != 0 ||
             !string.Equals(insideWorkTree.StandardOutput.Trim(), "true", StringComparison.OrdinalIgnoreCase))
         {
-            return "submission";
+            return "distribution";
         }
 
         var head = ProcessRunner.Capture("git", ["rev-parse", "HEAD"], _repository.Root);
         if (head.ExitCode != 0 || string.IsNullOrWhiteSpace(head.StandardOutput))
         {
-            return "submission";
+            return "distribution";
         }
 
         var fullHash = head.StandardOutput.Trim();

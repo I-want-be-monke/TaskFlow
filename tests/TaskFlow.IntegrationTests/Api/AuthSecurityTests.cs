@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using TaskFlow.Api.Configuration;
 using TaskFlow.Contracts.Auth;
 using TaskFlow.Contracts.Common;
 using TaskFlow.Contracts.Projects;
@@ -64,6 +65,30 @@ public sealed class AuthSecurityTests(PostgresFixture fixture) : IClassFixture<P
         Assert.NotNull(authorization.FallbackPolicy);
         Assert.Contains(authorization.FallbackPolicy!.Requirements, requirement =>
             requirement is DenyAnonymousAuthorizationRequirement);
+    }
+
+    [Fact]
+    public void AuthOptions_ConfigureCookieAndLockoutFromEnvironment()
+    {
+        using var factory = new TaskFlowWebApplicationFactory(
+            fixture.ConnectionString,
+            new Dictionary<string, string?>
+            {
+                ["Auth:MaxFailedAccessAttempts"] = "7",
+                ["Auth:LockoutMinutes"] = "20",
+                ["Auth:CookieLifetimeMinutes"] = "90",
+            });
+
+        AuthOptions auth = factory.Services.GetRequiredService<IOptions<AuthOptions>>().Value;
+        IdentityOptions identity = factory.Services.GetRequiredService<IOptions<IdentityOptions>>().Value;
+        CookieAuthenticationOptions cookie = factory.Services
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        Assert.Equal(7, auth.MaxFailedAccessAttempts);
+        Assert.Equal(7, identity.Lockout.MaxFailedAccessAttempts);
+        Assert.Equal(TimeSpan.FromMinutes(20), identity.Lockout.DefaultLockoutTimeSpan);
+        Assert.Equal(TimeSpan.FromMinutes(90), cookie.ExpireTimeSpan);
     }
 
     [Fact]

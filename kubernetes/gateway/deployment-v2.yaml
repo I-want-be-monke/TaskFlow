@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taskflow-v2
+  namespace: taskflow-gateway
+  labels:
+    app.kubernetes.io/name: taskflow-api
+    app.kubernetes.io/version: v2
+spec:
+  replicas: 2
+  minReadySeconds: 3
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: taskflow-api
+      app.kubernetes.io/version: v2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: taskflow-api
+        app.kubernetes.io/version: v2
+        app.kubernetes.io/part-of: taskflow-gateway
+      annotations:
+        prometheus.io/scrape: 'true'
+        prometheus.io/port: '8080'
+        prometheus.io/path: /metrics
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: taskflow-api:gateway-v2
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: taskflow-api-settings
+            - configMapRef:
+                name: taskflow-proxy-network
+          env:
+            - name: ConnectionStrings__Postgres
+              valueFrom:
+                secretKeyRef:
+                  name: taskflow-db-credentials
+                  key: app-connection
+            - name: Observability__InstanceId
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ReleaseDemo__Track
+              value: v2
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet:
+              path: /health/kubernetes-ready
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          lifecycle:
+            preStop:
+              exec:
+                command: [sh, -c, 'sleep 5']
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

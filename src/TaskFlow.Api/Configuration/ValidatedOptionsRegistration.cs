@@ -57,6 +57,7 @@ public static class ValidatedOptionsRegistration
 
         services.AddOptions<AuthOptions>()
             .Bind(configuration.GetSection(AuthOptions.SectionName))
+            .ValidateDataAnnotations()
             .ValidateOnStart();
 
         return services;

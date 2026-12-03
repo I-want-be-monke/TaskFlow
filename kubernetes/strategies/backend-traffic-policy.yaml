@@ -1,0 +1,13 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: taskflow-readiness
+  namespace: taskflow-strategies
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: taskflow
+  healthCheck:
+    # A not-ready endpoint must not receive traffic when all replicas are unhealthy.
+    panicThreshold: 0

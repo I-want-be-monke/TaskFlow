@@ -39,6 +39,8 @@ public sealed class TaskFlowJsonConsoleFormatter : ConsoleFormatter, IDisposable
         "process_type",
         "operation_id",
         "release_id",
+        "release_probe_id",
+        "release_track",
         "from_schema_version",
         "target_schema_version",
         "applied_count",
@@ -76,7 +78,7 @@ public sealed class TaskFlowJsonConsoleFormatter : ConsoleFormatter, IDisposable
         {
             ["schema_version"] = SchemaVersion,
             // These fields intentionally use the VictoriaLogs-friendly names
-            // documented in the Kubernetes logging homework.
+            // documented in the Kubernetes logging schema.
             ["timestamp"] = DateTimeOffset.UtcNow,
             ["level"] = logEntry.LogLevel.ToString(),
             ["event_id"] = logEntry.EventId.Id,

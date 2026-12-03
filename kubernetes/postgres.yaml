@@ -50,12 +50,17 @@ spec:
   # Governing Service for the StatefulSet. With one replica it also remains
   # the stable in-cluster address used by the API and the migration Job.
   clusterIP: None
+  # The exporter role setup Job must reach PostgreSQL before the exporter is ready.
+  publishNotReadyAddresses: true
   selector:
     app.kubernetes.io/name: taskflow-postgres
   ports:
     - name: postgres
       port: 5432
       targetPort: postgres
+    - name: metrics
+      port: 9187
+      targetPort: metrics
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -76,6 +81,10 @@ spec:
       labels:
         app.kubernetes.io/name: taskflow-postgres
         app.kubernetes.io/part-of: taskflow
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9187"
+        prometheus.io/path: "/metrics"
     spec:
       automountServiceAccountToken: false
       containers:
@@ -142,6 +151,41 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+        - name: postgres-exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/dev/null
+          ports:
+            - name: metrics
+              containerPort: 9187
+          env:
+            - name: DATA_SOURCE_URI
+              value: localhost:5432/taskflow?sslmode=disable
+            - name: DATA_SOURCE_USER
+              value: taskflow_metrics
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: taskflow-db-credentials
+                  key: metrics-db-password
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 10
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
       volumes:
         - name: postgres-init
           configMap:

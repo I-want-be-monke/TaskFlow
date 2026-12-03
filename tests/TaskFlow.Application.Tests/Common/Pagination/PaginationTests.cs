@@ -11,6 +11,8 @@ public sealed class PaginationTests
     [InlineData(1, 1)]
     [InlineData(1, 50)]
     [InlineData(10, PaginationModel.MaximumPageSize)]
+    [InlineData(21_474_837, 100)]
+    [InlineData(int.MaxValue, 1)]
     public void Validate_WithinBoundaries_Succeeds(int page, int pageSize)
     {
         Result result = new PaginationModel(page, pageSize).Validate();
@@ -37,6 +39,18 @@ public sealed class PaginationTests
 
         Assert.True(result.IsFailure);
         Assert.Equal("pagination.invalid_page_size", result.Error!.Code.Value);
+    }
+
+    [Theory]
+    [InlineData(int.MaxValue, 100)]
+    [InlineData(21_474_838, 100)]
+    [InlineData(1_073_741_825, 2)]
+    public void Validate_OffsetOverflowsInt32_ReturnsValidationError(int page, int pageSize)
+    {
+        Result result = new PaginationModel(page, pageSize).Validate();
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("pagination.invalid_page", result.Error!.Code.Value);
     }
 
     [Fact]

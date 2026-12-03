@@ -1,0 +1,14 @@
+# VictoriaMetrics Single, chart 0.49.0. Kept inside the cluster.
+server:
+  fullnameOverride: vm-single-victoria-metrics-single-server
+  retentionPeriod: 14d
+  persistentVolume:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi

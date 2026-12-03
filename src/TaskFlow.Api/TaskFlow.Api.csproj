@@ -3,8 +3,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>TaskFlow.Api</RootNamespace>
     <AssemblyName>TaskFlow.Api</AssemblyName>
+    <TaskFlowRelease Condition="'$(TaskFlowRelease)' == ''">v1</TaskFlowRelease>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(TaskFlowRelease)' == 'v2'">
+    <DefineConstants>$(DefineConstants);TASKFLOW_RELEASE_V2</DefineConstants>
+  </PropertyGroup>
+  <Target Name="ValidateTaskFlowRelease" BeforeTargets="PrepareForBuild" Condition="'$(TaskFlowRelease)' != 'v1' And '$(TaskFlowRelease)' != 'v2'">
+    <Error Text="TaskFlowRelease must be v1 or v2." />
+  </Target>
   <ItemGroup>
+    <AssemblyMetadata Include="TaskFlowRelease" Value="$(TaskFlowRelease)" />
+    <PackageReference Include="prometheus-net.AspNetCore" />
     <ProjectReference Include="../TaskFlow.Contracts/TaskFlow.Contracts.csproj" />
     <ProjectReference Include="../TaskFlow.Application/TaskFlow.Application.csproj" />
     <ProjectReference Include="../TaskFlow.Infrastructure/TaskFlow.Infrastructure.csproj" />

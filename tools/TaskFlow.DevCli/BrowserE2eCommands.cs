@@ -52,6 +52,7 @@ internal sealed class BrowserE2eCommands
         var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = true,
+            Channel = Environment.GetEnvironmentVariable("TASKFLOW_E2E_CHANNEL"),
         }).ConfigureAwait(false);
 
         try
@@ -95,7 +96,21 @@ internal sealed class BrowserE2eCommands
             await taskEdit.GetByLabel("Status").SelectOptionAsync("InProgress").ConfigureAwait(false);
             await taskEdit.GetByLabel("Priority").SelectOptionAsync("Medium").ConfigureAwait(false);
             await taskEdit.GetByRole(AriaRole.Button, new() { Name = "Save changes" }).ClickAsync().ConfigureAwait(false);
-            await RowWithTextAsync(page, "task-list", taskEdited).ConfigureAwait(false);
+            taskRow = await RowWithTextAsync(page, "task-list", taskEdited).ConfigureAwait(false);
+            string? displayedVersion = (await taskRow.Locator("td:first-child .muted").TextContentAsync().ConfigureAwait(false))?.Trim();
+            Require(displayedVersion is { Length: > 1 } && displayedVersion[0] == 'v' &&
+                displayedVersion[1..].All(char.IsAsciiDigit), "Task row must display its numeric concurrency version.");
+
+            string? evidenceDirectory = Environment.GetEnvironmentVariable("TASKFLOW_E2E_EVIDENCE_DIR");
+            if (!string.IsNullOrWhiteSpace(evidenceDirectory))
+            {
+                Directory.CreateDirectory(evidenceDirectory);
+                await page.ScreenshotAsync(new PageScreenshotOptions
+                {
+                    Path = Path.Combine(evidenceDirectory, "taskflow-task.png"),
+                    FullPage = true,
+                }).ConfigureAwait(false);
+            }
 
             await page.GetByRole(AriaRole.Link, new() { Name = "Tags" }).ClickAsync().ConfigureAwait(false);
             await page.GetByRole(AriaRole.Button, new() { Name = "New tag" }).ClickAsync().ConfigureAwait(false);
@@ -142,6 +157,37 @@ internal sealed class BrowserE2eCommands
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Logout" }).ClickAsync().ConfigureAwait(false);
             await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).WaitForAsync().ConfigureAwait(false);
+
+            if (!string.IsNullOrWhiteSpace(evidenceDirectory))
+            {
+                foreach (string tool in new[] { "GRAFANA", "ALERTS" })
+                {
+                    string? target = Environment.GetEnvironmentVariable($"TASKFLOW_E2E_{tool}_URL");
+                    if (string.IsNullOrWhiteSpace(target)) { continue; }
+                    Require(Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) && uri.IsLoopback &&
+                        uri.Scheme is "http" or "https", "Evidence pages must use loopback HTTP/HTTPS URLs.");
+                    if (tool == "GRAFANA")
+                    {
+                        // Keep every dashboard row in view so lazy panels render in the actual screenshot.
+                        await page.SetViewportSizeAsync(1280, 2200).ConfigureAwait(false);
+                    }
+                    await page.GotoAsync(target, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(false);
+                    await page.WaitForTimeoutAsync(1500).ConfigureAwait(false);
+                    if (tool == "GRAFANA")
+                    {
+                        await page.GetByText("Cancel", new() { Exact = true }).WaitForAsync(new()
+                        {
+                            State = WaitForSelectorState.Hidden,
+                            Timeout = 60000,
+                        }).ConfigureAwait(false);
+                    }
+                    await page.ScreenshotAsync(new PageScreenshotOptions
+                    {
+                        Path = Path.Combine(evidenceDirectory, $"monitoring-{tool.ToLowerInvariant()}.png"),
+                        FullPage = true,
+                    }).ConfigureAwait(false);
+                }
+            }
 
             await context.CloseAsync().ConfigureAwait(false);
             Console.WriteLine(".NET Playwright browser E2E passed: register/login, Project/Task/Tag CRUD, tag attach/filter, refresh/session and logout.");

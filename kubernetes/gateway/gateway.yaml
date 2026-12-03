@@ -1,0 +1,43 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: taskflow-proxy
+  namespace: taskflow-gateway
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: taskflow-gateway
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: taskflow
+  namespace: taskflow-gateway
+spec:
+  gatewayClassName: taskflow-gateway
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: taskflow-proxy
+  listeners:
+    - name: https
+      protocol: HTTPS
+      hostname: localhost
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: taskflow-local-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

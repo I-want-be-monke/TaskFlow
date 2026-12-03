@@ -1,7 +1,7 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$MinikubeProfile = 'minikube',
-    [string]$Tag = 'dz2'
+    [string]$Tag = 'metrics'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,8 +19,11 @@ if (-not (Test-Path -LiteralPath $Minikube)) { throw 'minikube не найден
 Push-Location $RepositoryRoot
 try {
     docker build --tag "taskflow-api:$Tag" --file src/TaskFlow.Api/Dockerfile .
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать образ API.' }
     docker build --tag "taskflow-migrator:$Tag" --file src/TaskFlow.DbMigrator/Dockerfile .
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать образ migrator.' }
     docker build --tag "taskflow-frontend:$Tag" --build-arg "TASKFLOW_RELEASE_ID=$Tag" --file src/TaskFlow.Client/Dockerfile .
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось собрать образ frontend.' }
     docker image ls 'taskflow-*' --format 'table {{.Repository}}\t{{.Tag}}\t{{.ID}}'
 }
 finally {

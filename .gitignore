@@ -40,3 +40,24 @@ coverage/
 .env.compose.local
 .local/
 
+
+**/__pycache__/
+**/.runtime/
+**/localhost.key
+**/tls.key
+
+# Operational output and local work
+verification/
+logs/
+results/
+.runtime/
+.taskflow-work/
+**/*.bak
+**/*.orig
+**/*.tmp
+**/*.pfx
+**/*.p12
+**/*.key
+**/*.pem
+**/.venv/
+**/node_modules/

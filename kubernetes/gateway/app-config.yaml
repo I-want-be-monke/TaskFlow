@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskflow-api-settings
+  namespace: taskflow-gateway
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  ReleaseDemo__Enabled: 'true'
+  Auth__AllowRegistration: 'true'
+  Proxy__ForwardLimit: '1'

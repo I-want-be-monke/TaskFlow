@@ -1,0 +1,20 @@
+global:
+  resolve_timeout: 1m
+route:
+  receiver: taskflow-notifications
+  group_by: [alertname, namespace, service]
+  group_wait: 5s
+  group_interval: 15s
+  repeat_interval: 1h
+receivers:
+  - name: taskflow-notifications
+    webhook_configs:
+      - url: http://taskflow-alert-receiver.taskflow.svc.cluster.local:8080/webhook
+        send_resolved: true
+        max_alerts: 20
+inhibit_rules:
+  - source_matchers:
+      - alertname="TaskFlowApiUnavailable"
+    target_matchers:
+      - alertname=~"TaskFlowHighHttp5xxRate|TaskFlowHighLatency"
+    equal: [namespace, service]

@@ -1,0 +1,71 @@
+groups:
+  - name: taskflow-service
+    interval: 15s
+    rules:
+      - alert: TaskFlowHighHttp5xxRate
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_received_total{app="taskflow-api",code=~"5.."}[2m]))
+            / sum by (namespace) (rate(http_requests_received_total{app="taskflow-api"}[2m]))
+          ) > 0.05
+          and on (namespace)
+          sum by (namespace) (increase(http_requests_received_total{app="taskflow-api"}[2m])) >= 30
+        for: 2m
+        labels:
+          severity: critical
+          service: taskflow-api
+          category: service
+        annotations:
+          summary: 'TaskFlow: more than 5% HTTP responses are 5xx'
+          description: '5xx ratio={{ $value }} for 2 minutes; at least 30 requests in the 2-minute window. Check API logs, PostgreSQL and the latest deployment.'
+      - alert: TaskFlowHighLatency
+        expr: |
+          (
+            1 - sum by (namespace) (rate(http_request_duration_seconds_bucket{app="taskflow-api",le="0.512"}[2m]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{app="taskflow-api"}[2m]))
+          ) > 0.05
+          and on (namespace)
+          sum by (namespace) (increase(http_request_duration_seconds_count{app="taskflow-api"}[2m])) >= 30
+        for: 2m
+        labels:
+          severity: warning
+          service: taskflow-api
+          category: service
+        annotations:
+          summary: 'TaskFlow: more than 5% of requests take over 512 ms'
+          description: 'Slow-request ratio={{ $value }} for 2 minutes. The 0.512-second boundary is an actual histogram bucket. Check slow SQL, CPU and runtime pressure.'
+      - alert: TaskFlowApiUnavailable
+        expr: |
+          (min by (namespace) (up{app="taskflow-api"}) == 0)
+          or absent(up{app="taskflow-api",namespace="taskflow"})
+        for: 1m
+        labels:
+          severity: critical
+          service: taskflow-api
+          category: availability
+        annotations:
+          summary: 'TaskFlow: API metrics endpoint is unavailable'
+          description: 'An API scrape target is down or all API series are absent for 1 minute. Check Pod readiness, Service endpoints and vmagent discovery.'
+  - name: taskflow-dotnet-runtime
+    interval: 15s
+    rules:
+      - alert: TaskFlowHighProcessMemory
+        expr: process_working_set_bytes{app="taskflow-api"} > 384 * 1024 * 1024
+        for: 2m
+        labels:
+          severity: warning
+          service: taskflow-api
+          category: runtime
+        annotations:
+          summary: 'TaskFlow .NET: process RSS exceeds 384 MiB'
+          description: 'Pod {{ $labels.pod }} uses {{ $value }} bytes RSS for 2 minutes (75% of the 512 MiB Pod limit). Inspect allocation growth, caches and managed heap before OOM.'
+      - alert: TaskFlowFrequentGen2Gc
+        expr: rate(dotnet_collection_count_total{app="taskflow-api",generation="2"}[2m]) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: taskflow-api
+          category: runtime
+        annotations:
+          summary: 'TaskFlow .NET: frequent full garbage collections'
+          description: 'Pod {{ $labels.pod }} performs {{ $value }} Gen2 collections/second for 2 minutes. More than one full GC every 2 seconds can increase pauses; investigate allocations and memory pressure.'

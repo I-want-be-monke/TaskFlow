@@ -27,7 +27,7 @@
         <label>
             Password
             <InputText class="input" type="password" autocomplete="new-password" aria-label="Password" @bind-Value="_model.Password" />
-            <span class="muted">Use at least 12 characters and 6 unique characters, with uppercase, lowercase, a number, and a symbol.</span>
+            <span class="muted">@PasswordPolicyRules.ValidationMessage</span>
             <ValidationMessage For="@(() => _model.Password)" />
         </label>
 

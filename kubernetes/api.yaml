@@ -32,15 +32,22 @@ spec:
       labels:
         app.kubernetes.io/name: taskflow-api
         app.kubernetes.io/part-of: taskflow
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
     spec:
       automountServiceAccountToken: false
       containers:
         - name: api
-          image: taskflow-api:dz3
+          image: taskflow-api:metrics
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: taskflow-api-proxy-network
           env:
             - name: ASPNETCORE_ENVIRONMENT
               value: Production
@@ -67,10 +74,8 @@ spec:
               value: "1048576"
             - name: Proxy__ForwardLimit
               value: "1"
-            - name: Proxy__KnownNetworks__0
-              value: 10.244.0.0/16
             - name: Observability__ServiceVersion
-              value: dz3
+              value: metrics
             - name: Observability__SlowDbThresholdMs
               value: "500"
             - name: Logging__LogLevel__Default
@@ -82,11 +87,10 @@ spec:
             periodSeconds: 3
             failureThreshold: 40
           readinessProbe:
-            # /health/ready deliberately requires authentication in TaskFlow.
-            # A TCP check proves that the API process accepts connections
-            # without exposing a new unauthenticated readiness endpoint.
-            tcpSocket:
+            httpGet:
+              path: /health/kubernetes-ready
               port: http
+            timeoutSeconds: 2
             periodSeconds: 5
             failureThreshold: 6
           livenessProbe:

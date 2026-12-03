@@ -84,7 +84,7 @@ else if (_project is not null)
                 Status
                 <select class="input" aria-label="Status" @bind="_statusFilter">
                     <option value="">All</option>
-                    @foreach (string status in TaskFormOptions.Statuses)
+                    @foreach (string status in TaskStateCatalog.Statuses)
                     {
                         <option value="@status">@status</option>
                     }
@@ -94,7 +94,7 @@ else if (_project is not null)
                 Priority
                 <select class="input" aria-label="Priority" @bind="_priorityFilter">
                     <option value="">All</option>
-                    @foreach (string priority in TaskFormOptions.Priorities)
+                    @foreach (string priority in TaskStateCatalog.Priorities)
                     {
                         <option value="@priority">@priority</option>
                     }
@@ -178,7 +178,7 @@ else if (_project is not null)
                                 {
                                     <div class="cell-description">@task.Description</div>
                                 }
-                                <div class="muted">v@task.Version</div>
+                                <div class="muted">v@(task.Version)</div>
                             </td>
                             <td><span class="status-chip">@task.Status</span></td>
                             <td>@task.Priority</td>

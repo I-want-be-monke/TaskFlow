@@ -31,7 +31,7 @@ spec:
               memory: 64Mi
       containers:
         - name: migrator
-          image: taskflow-migrator:dz3
+          image: taskflow-migrator:metrics
           imagePullPolicy: IfNotPresent
           env:
             - name: DOTNET_ENVIRONMENT
@@ -44,7 +44,7 @@ spec:
             - name: Migrator__LockTimeoutSeconds
               value: "30"
             - name: Observability__ServiceVersion
-              value: dz2
+              value: metrics
           command: ["sh", "-c", "export ConnectionStrings__Postgres=\"Host=taskflow-postgres;Port=5432;Database=taskflow;Username=taskflow_migrator;Password=${TASKFLOW_MIGRATOR_DB_PASSWORD};SSL Mode=Disable\"; exec dotnet TaskFlow.DbMigrator.dll"]
           securityContext:
             allowPrivilegeEscalation: false

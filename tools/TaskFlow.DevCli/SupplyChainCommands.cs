@@ -73,7 +73,8 @@ internal sealed class SupplyChainCommands
                 "-v", $"{_repository.Root}:/repo:ro",
                 "-v", $"{artifacts}:/reports",
                 image,
-                scanMode, "--redact", "--report-format", "json", "--report-path", "/reports/gitleaks-report.json", "/repo",
+                scanMode, "--redact", "--config", "/repo/.gitleaks.toml",
+                "--report-format", "json", "--report-path", "/reports/gitleaks-report.json", "/repo",
             ],
             _repository.Root);
         if (result != 0)

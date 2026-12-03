@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: taskflow-migrator
+  namespace: taskflow-gateway
+  labels:
+    app.kubernetes.io/name: taskflow-migrator
+    app.kubernetes.io/part-of: taskflow
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: taskflow-migrator
+        app.kubernetes.io/part-of: taskflow
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+      - name: migrator
+        image: taskflow-migrator:gateway
+        imagePullPolicy: Never
+        env:
+        - name: DOTNET_ENVIRONMENT
+          value: Production
+        - name: ConnectionStrings__Postgres
+          valueFrom:
+            secretKeyRef:
+              name: taskflow-db-credentials
+              key: migrator-connection
+        - name: Migrator__LockTimeoutSeconds
+          value: '30'
+        - name: Observability__ServiceVersion
+          value: gateway
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 64Mi

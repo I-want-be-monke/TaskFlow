@@ -16,7 +16,7 @@ internal static class Program
             var verification = new VerificationCommands(repository);
             var browser = new BrowserE2eCommands(environment);
             var pipeline = new PipelineCommands(repository, compose, smoke, supplyChain, verification, browser);
-            var submission = new SubmissionPackCommands(repository);
+            var distribution = new DistributionPackCommands(repository);
 
             return parsed.Command switch
             {
@@ -35,7 +35,7 @@ internal static class Program
                 "nuget-audit" => supplyChain.NuGetAudit(),
                 "scan-secrets" => supplyChain.ScanSecrets(),
                 "scan-containers" => supplyChain.ScanContainers(),
-                "pack" => submission.Create(parsed.SinglePositionalOrDefault("artifacts/submission/TaskFlow-submission.zip", "pack")),
+                "pack" => distribution.Create(parsed.SinglePositionalOrDefault("artifacts/distribution/TaskFlow-distribution.zip", "pack")),
                 "help" or "--help" or "-h" => PrintHelp(),
                 _ => UnknownCommand(parsed.Command),
             };

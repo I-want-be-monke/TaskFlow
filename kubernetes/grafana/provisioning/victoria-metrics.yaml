@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: VictoriaMetrics
+    type: prometheus
+    uid: victoria-metrics
+    access: proxy
+    url: http://vm-single-victoria-metrics-single-server.monitoring.svc.cluster.local:8428
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      prometheusType: Prometheus
+      prometheusVersion: 2.24.0
+      manageAlerts: false
+      timeInterval: 15s

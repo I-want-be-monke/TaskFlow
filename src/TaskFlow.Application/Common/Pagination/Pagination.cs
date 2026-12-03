@@ -23,6 +23,13 @@ public sealed record Pagination(int Page = 1, int PageSize = 50)
                 $"PageSize must be between 1 and {MaximumPageSize}."));
         }
 
+        if (((long)Page - 1) * PageSize > int.MaxValue)
+        {
+            return Result.Failure(ApplicationErrors.Validation(
+                "pagination.invalid_page",
+                "The requested page offset exceeds the supported range."));
+        }
+
         return Result.Success();
     }
 }
