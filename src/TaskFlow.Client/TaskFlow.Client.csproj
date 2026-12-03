@@ -3,6 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>TaskFlow.Client</RootNamespace>
     <AssemblyName>TaskFlow.Client</AssemblyName>
+    <!-- Match implicit browser packs to the lock file across serviced SDK installations. -->
+    <RuntimeFrameworkVersion>10.0.13</RuntimeFrameworkVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,10 +14,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../TaskFlow.Contracts/TaskFlow.Contracts.csproj" />
-  </ItemGroup>
-
-  <!-- SDK servicing can change its implicit pack on clean hosts; match the committed lock file. -->
-  <ItemGroup>
-    <KnownWebAssemblySdkPack Update="Microsoft.NET.Sdk.WebAssembly.Pack" WebAssemblySdkPackVersion="10.0.13" />
   </ItemGroup>
 </Project>
